@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- The GPS collector no longer publishes an incomplete satellite list. With NMEA receivers gpsd adds one constellation at a time within a cycle, and the collector took the first report, so Galileo and BeiDou were missing. It now reads for 10 seconds, keeps the longest list and waits 5 seconds instead of 15, so results still arrive about every 15 seconds
+
 ## [0.3.0] - 2026-11-15
 
 ### Added
