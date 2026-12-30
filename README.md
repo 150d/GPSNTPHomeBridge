@@ -15,6 +15,15 @@ Reads NTP and GPS status from a Raspberry Pi and serves it as JSON over HTTP, so
 
 Built for the case where you already run a GPS-disciplined NTP server at home and want to see whether it is behaving: stratum, jitter, which peers are answering, how many satellites the receiver can see.
 
+> [!NOTE]
+> **New update procedure since 0.4.0.** HACS updates only the Home Assistant integration. Update the bridge on the Pi with one command:
+>
+> ```bash
+> sudo /opt/ntphomebridge/gpsntphomebridge.sh --update
+> ```
+>
+> Coming from 0.3.1 or older, that file does not exist yet. Follow the one-time step in [Update](#update).
+
 ## Architecture
 
 ![logical_architecture](img/logic_graphviz.png)
@@ -146,7 +155,7 @@ gpspipe -w -n 10
 
 | Endpoint | Contents |
 | ---------- | ---------- |
-| `http://<server_ip>/ntpq_crv.json` | Stratum, frequency, jitter, wander, precision, offset and the decoded status flags |
+| `http://<server_ip>/ntpq_crv.json` | Stratum, frequency, jitter, wander, precision, offset, the decoded status flags and the installed bridge version (`bridge_version`) |
 | `http://<server_ip>/ntpq_pn.json` | One entry per peer: address, tally code, stratum, reach, delay, offset, jitter |
 | `http://<server_ip>/gps.json` | Satellite counts, per-constellation breakdown, average signal strength, DOP values and the raw satellite list |
 
@@ -210,7 +219,7 @@ views:
 | `constellations` | Satellites per constellation, as a donut | apexcharts-card |
 | `satellites` | Satellites used against visible | apexcharts-card |
 | `hdop_signal` | HDOP and signal strength | apexcharts-card |
-| `sky_plot` | Sky plot: each satellite by azimuth and elevation, sized by signal, filled when used | plotly-graph-card |
+| `sky_plot` | Sky plot: each satellite by azimuth and elevation, sized by signal, filled when used. Hover for elevation, azimuth and signal | plotly-graph-card |
 | `offset_histogram` | Offset histogram | plotly-graph-card |
 | `peer_scatter` | Peers by delay and offset | plotly-graph-card |
 | `offset_zoom` | Offset and jitter, zoomable | plotly-graph-card |
