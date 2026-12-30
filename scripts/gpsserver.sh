@@ -30,13 +30,18 @@ while true; do
     # Talk to gpsd directly instead of via gpspipe (which needs gpsd-clients
     # and its GTK/matplotlib dependencies). Same output as "gpspipe -w".
     # gpsd sends several SKY reports per cycle, and some carry only DOPs and
-    # counts with no satellites array. Take the first one that lists satellites.
+    # counts with no satellites array. With NMEA receivers the list also grows
+    # within a cycle, one constellation at a time, so the first report is
+    # incomplete. Read for the whole timeout and keep the longest list (the
+    # newest one if equal). -R with fromjson? skips the line cut by the timeout.
     if timeout 10 bash -c '
                 exec 3<>/dev/tcp/127.0.0.1/2947
                 printf "%s\n" "?WATCH={\"enable\":true,\"json\":true}" >&3
                 cat <&3
             ' 2>/dev/null \
-            | jq -cn 'first(inputs | select(.class == "SKY" and (.satellites | length) > 0))' \
+            | jq -cnR 'reduce (inputs | fromjson? | select(.class == "SKY" and (.satellites | length) > 0)) as $sky
+                (null; if ($sky.satellites | length) >= (.satellites | length) then $sky else . end)
+                | select(. != null)' \
                 > "${WORK_DIR}/gps.json.tmp" 2>/dev/null \
             && [ -s "${WORK_DIR}/gps.json.tmp" ]; then
         mv -f "${WORK_DIR}/gps.json.tmp" "${WORK_DIR}/gps.json"
@@ -53,6 +58,6 @@ while true; do
     # Publish to web root
     publish "${WORK_DIR}/gps_processed.json" "${WEB_ROOT}/gps.json"
 
-    # Wait 15 seconds before next collection
-    sleep 15
+    # Collecting takes 10 seconds, so this gives a new result every 15 seconds
+    sleep 5
 done

@@ -1,5 +1,6 @@
 """Syntax checks for the shell scripts."""
 
+import json
 import os
 import re
 import subprocess
@@ -90,3 +91,39 @@ def test_chrony_ntpdata_converts_hex_refid(tmp_path):
         "45.154.197.21,139.143.5.30,0.021414597",
         "45.138.55.61,GPS,0.026143211",
     ]
+
+
+def test_gps_collector_keeps_longest_satellite_list():
+    """The published SKY report is the complete one, not the first one.
+
+    Regression: with NMEA receivers gpsd sends a satellite list that grows by
+    one constellation at a time within a cycle. The collector took the first
+    report, so Galileo and BeiDou never reached the web root.
+    """
+    script = (REPO_ROOT / "scripts/gpsserver.sh").read_text()
+    flags, program = re.search(r"\| jq (-\w+) '(.*?)'", script, re.S).groups()
+
+    def sky(*gnssids, **extra):
+        satellites = [{"PRN": n, "gnssid": g} for n, g in enumerate(gnssids)]
+        return json.dumps({"class": "SKY", "satellites": satellites, **extra})
+
+    stream = "\n".join(
+        [
+            '{"class":"VERSION","release":"3.25"}',
+            '{"class":"SKY","hdop":0.5}',
+            sky(0, 6),
+            sky(0, 6, 2),
+            sky(0, 6, 2, 3, hdop=0.6),
+            sky(0, 6, 2, 3, hdop=0.7),
+            sky(0, 6),
+            '{"class":"SKY","satell',  # cut off by the timeout
+        ]
+    )
+    result = subprocess.run(
+        ["jq", flags, program], input=stream, capture_output=True, text=True
+    )
+
+    assert result.returncode == 0, result.stderr
+    published = json.loads(result.stdout)
+    assert [s["gnssid"] for s in published["satellites"]] == [0, 6, 2, 3]
+    assert published["hdop"] == 0.7  # the newest of the longest lists
