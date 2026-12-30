@@ -55,6 +55,7 @@ Run in a terminal with no mode flag, the installer opens a menu. Move with the a
 | ------ | ------ | -------------- |
 | Full install | `--full` | Installs and enables the NTP daemon, gpsd and a web server, then the bridge. For a Pi with nothing set up yet |
 | Bridge only | `--bridge-only` | Installs only the bridge: the collection scripts in `/opt/ntphomebridge/`, the config in `/etc/ntphomebridge/` and the two systemd services. For a machine where ntpd or chrony, gpsd and a web server already run |
+| Update | `--update` | Updates an installed bridge to the newest release and keeps its settings |
 | Uninstall | `--uninstall` | Removes the bridge |
 
 The bridge is the part that reads your NTP daemon and gpsd and publishes the readings as JSON. It does not keep time or talk to the GPS receiver itself.
@@ -69,7 +70,22 @@ The installer leaves the NTP daemon, gpsd and the web server as they are. It doe
 
 If something the bridge needs is missing (`python3`, `jq`, `ntpq` or `chronyc`, `gpsd`, a web server), the installer lists it and asks before installing anything. Say no and it stops, unless only gpsd or the web server is missing, in which case it carries on without them.
 
-The JSON files go to `/var/www/html` unless you pass `--web-root`. Your web server has to serve that directory.
+The JSON files go to `/var/www/html` unless you pass `--web-root` or an earlier install saved another directory. Your web server has to serve that directory.
+
+### Update
+
+```bash
+sudo /opt/ntphomebridge/gpsntphomebridge.sh --update
+```
+
+This looks up the newest release on GitHub and, if it is newer than the installed one, copies its scripts to `/opt/ntphomebridge/` and restarts the two services. It asks nothing, keeps the NTP daemon and web root you chose, and installs no packages. If the download fails, the installed bridge stays as it is.
+
+Version 0.3.1 and older did not keep a copy of the installer. Update those once with a fresh download:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/ToledoEM/GPSNTPHomeBridge/main/gpsntphomebridge.sh
+sudo bash gpsntphomebridge.sh --update
+```
 
 ### Uninstall
 
@@ -92,9 +108,9 @@ Add `ntp` or `chrony` to that list only if you do not want the machine to keep t
 
 | Flag | Default | What it does |
 | ------ | --------- | -------------- |
-| `--full`, `--bridge-only`, `--uninstall` | menu, or `--full` without a terminal | Install mode, see above |
-| `--ntp-server ntpd\|chronyd` | `ntpd`; with `--bridge-only`, the one found | Which NTP daemon to report on. `ntp` and `chrony` work too |
-| `--web-root DIR` | `/var/www/html` | Where the JSON files are published. Point it at a directory your web server already serves; the installer does not change the web server config |
+| `--full`, `--bridge-only`, `--update`, `--uninstall` | menu, or `--full` without a terminal | Install mode, see above |
+| `--ntp-server ntpd\|chronyd` | the saved one, otherwise `ntpd`; with `--bridge-only`, the one found | Which NTP daemon to report on. `ntp` and `chrony` work too |
+| `--web-root DIR` | the saved one, otherwise `/var/www/html` | Where the JSON files are published. Point it at a directory your web server already serves; the installer does not change the web server config |
 | `--skip-gpsd` | off | Full install only: leave gpsd alone, for a setup where it is already configured. gpsd is still installed if it is missing |
 | `-h`, `--help` | | Print usage |
 
@@ -102,7 +118,7 @@ Add `ntp` or `chrony` to that list only if you do not want the machine to keep t
 sudo ./gpsntphomebridge.sh --ntp-server chronyd
 ```
 
-The installer saves the choice in `/etc/ntphomebridge/bridge.env` and in the systemd unit, so run it again to switch.
+The installer saves the choice in `/etc/ntphomebridge/bridge.env` and in the systemd unit, and keeps it when you run it again. To switch, run it again with the flag.
 
 ### chrony
 
@@ -149,6 +165,8 @@ Two ways to get the data in. The custom integration sets everything up from the 
 In HACS, search for *GPS & NTP Home Bridge*, download it, and restart Home Assistant. Then add it under **Settings, Devices & services, Add integration**, search for *GPS & NTP Home Bridge*, and enter the address of the Pi. Home Assistant can run on any device on the network, as long as it can reach the Pi over HTTP.
 
 It creates a device with sensors for stratum, frequency, system and clock jitter, clock wander, offset, precision, the synced peer and peer reachability, plus satellite counts, satellite ratio, average signal strength, HDOP and the fix timestamp. Peer details and the per-constellation breakdown come as attributes.
+
+An update entity, "Bridge", compares the version on the Pi with the version of the integration, which are released together. When the bridge is older it shows an update with the command to run; Home Assistant cannot install it for you. A bridge on 0.3.1 or older does not report its version and shows as unknown.
 
 The integration polls at the same rate the services refresh: NTP every 60 seconds, GPS every 15.
 

@@ -1,6 +1,7 @@
 """Tests for ntpq_crv_sensor.py."""
 
-from conftest import parse_json
+import pytest
+from conftest import SCRIPTS_DIR, parse_json
 
 SCRIPT = "ntpq_crv_sensor.py"
 INPUT = "raw_ntpq_crv.txt"
@@ -68,6 +69,29 @@ def test_unterminated_quote_does_not_crash(run_parser):
     data = parse_json(run_parser(SCRIPT, "ntpq_crv_unterminated.txt", INPUT))
     assert data["associd"] == "0"
     assert data["status"] == "0615"
+
+
+@pytest.fixture
+def version_file():
+    """Stand in for the version.txt the installer writes."""
+    path = SCRIPTS_DIR / "version.txt"
+    if path.exists():
+        pytest.skip(f"{path} exists; refusing to overwrite it")
+    path.write_text("0.4.0\n")
+    yield
+    path.unlink()
+
+
+def test_bridge_version_is_published(run_parser, version_file):
+    """It must not replace ntpd's own version."""
+    data = parse_json(run_parser(SCRIPT, "ntpq_crv_normal.txt", INPUT))
+    assert data["bridge_version"] == "0.4.0"
+    assert data["version"].startswith("ntpd 4.2.8p15")
+
+
+def test_bridge_version_is_left_out_without_version_file(run_parser):
+    data = parse_json(run_parser(SCRIPT, "ntpq_crv_normal.txt", INPUT))
+    assert "bridge_version" not in data
 
 
 def test_missing_input_file_exits_nonzero(run_parser):
