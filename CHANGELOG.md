@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Sky plot: hovering over a satellite shows its elevation, azimuth, signal strength and whether it is used in the fix, instead of "- / -". BeiDou has its own colour and legend entry, and QZSS and NavIC satellites are labelled `J` and `I` instead of `S`. Reported by [@150d](https://github.com/150d) in [#29](https://github.com/ToledoEM/GPSNTPHomeBridge/issues/29)
+
 ## [0.3.1] - 2026-12-30
 
 ### Fixed
