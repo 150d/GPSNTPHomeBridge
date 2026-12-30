@@ -4,6 +4,8 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-30
+
 ### Added
 
 - `--update` installer mode, also in the menu. It updates an installed bridge to the newest release without questions, keeps the saved NTP daemon and web root, and installs no packages. The installer is now copied to `/opt/ntphomebridge/`, so later updates are one command: `sudo /opt/ntphomebridge/gpsntphomebridge.sh --update` ([#31](https://github.com/ToledoEM/GPSNTPHomeBridge/issues/31))
