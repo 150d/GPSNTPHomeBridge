@@ -50,6 +50,15 @@ try:
     if status_flags:
         result["status_flags"] = status_flags
 
+    # Written by the installer. "version" is taken: ntpd reports its own there.
+    try:
+        with open(os.path.join(SCRIPT_DIR, 'version.txt')) as file:
+            bridge_version = file.read().strip()
+    except OSError:
+        bridge_version = ''
+    if bridge_version:
+        result['bridge_version'] = bridge_version
+
     print(json.dumps(result, indent=4))
 
 except Exception as e:

@@ -14,7 +14,7 @@ from homeassistant.loader import async_get_integration
 from .const import CONF_HOST, CONF_PORT, DOMAIN, FRONTEND_REGISTERED, STRATEGY_FILE, STRATEGY_URL
 from .coordinator import GpsCoordinator, NtpCoordinator
 
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.UPDATE]
 
 
 async def _async_register_frontend(hass: HomeAssistant) -> None:

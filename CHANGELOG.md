@@ -4,9 +4,16 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `--update` installer mode, also in the menu. It updates an installed bridge to the newest release without questions, keeps the saved NTP daemon and web root, and installs no packages. The installer is now copied to `/opt/ntphomebridge/`, so later updates are one command: `sudo /opt/ntphomebridge/gpsntphomebridge.sh --update` ([#31](https://github.com/ToledoEM/GPSNTPHomeBridge/issues/31))
+- `bridge_version` in `ntpq_crv.json`, with ntpd and chrony
+- Update entity in the Home Assistant integration that shows when the bridge is older than the integration. Bridges on 0.3.1 or older show as unknown until they are updated
+
 ### Fixed
 
 - Sky plot: hovering over a satellite shows its elevation, azimuth, signal strength and whether it is used in the fix, instead of "- / -". BeiDou has its own colour and legend entry, and QZSS and NavIC satellites are labelled `J` and `I` instead of `S`. Reported by [@150d](https://github.com/150d) in [#29](https://github.com/ToledoEM/GPSNTPHomeBridge/issues/29)
+- Rerunning the installer over an existing bridge keeps the saved web root and NTP daemon. It used to go back to `/var/www/html` and could switch from chrony to ntpd
 
 ## [0.3.1] - 2026-12-30
 

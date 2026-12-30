@@ -10,7 +10,7 @@ set -e
 export PATH+=':/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
 
 ######## VARIABLES #########
-VERSION="0.3.1"
+VERSION="0.4.0"
 REPO_URL="https://github.com/ToledoEM/GPSNTPHomeBridge"  # Updated from placeholder
 # NTP & GPS Home Bridge directories
 NTP_HOME_DIR="/opt/ntphomebridge"
@@ -81,8 +81,8 @@ log_cross_over() {
 
 usage() {
     cat << EOF
-Usage: $0 [--full|--bridge-only|--uninstall] [--ntp-server ntpd|chronyd]
-       [--web-root DIR] [--skip-gpsd]
+Usage: $0 [--full|--bridge-only|--update|--uninstall]
+       [--ntp-server ntpd|chronyd] [--web-root DIR] [--skip-gpsd]
 
 The bridge is a pair of small services that read your NTP daemon (ntpd or
 chrony) and gpsd, and publish the readings as JSON files for Home Assistant.
@@ -96,13 +96,18 @@ terminal (piped, scripted) the default is --full.
                              services, for a machine where the NTP daemon, gpsd
                              and a web server already run. Missing dependencies
                              are listed and installed only if you agree.
+  --update                   Update an installed bridge to the newest release.
+                             Asks nothing, keeps the saved NTP daemon and web
+                             root, and installs no packages.
   --uninstall                Remove the bridge services, scripts and JSON files.
                              Packages are left installed.
-  --ntp-server ntpd|chronyd  NTP daemon to report on (default: ntpd; with
+  --ntp-server ntpd|chronyd  NTP daemon to report on (default: the one saved
+                             by an earlier install, otherwise ntpd; with
                              --bridge-only, the one found on the machine).
                              On apt systems installing chrony removes ntp.
   --web-root DIR             Directory the JSON files are published to
-                             (default: /var/www/html). Point it at a directory
+                             (default: the one saved by an earlier install,
+                             otherwise /var/www/html). Point it at a directory
                              your web server already serves.
   --skip-gpsd                With --full: do not enable or start gpsd (for
                              existing setups). gpsd is still installed if missing.
@@ -216,6 +221,11 @@ copy_scripts() {
     cp "$SCRIPT_SOURCE/ntp_service_ntpd.sh" "$NTP_HOME_DIR/"
     cp "$SCRIPT_SOURCE/ntp_service_chronyd.sh" "$NTP_HOME_DIR/"
     cp "$SCRIPT_SOURCE/gpsserver.sh" "$NTP_HOME_DIR/"
+    # Keep the installer too, for --update. It may be the very file bash is
+    # reading right now, so replace it by rename instead of writing into it.
+    cp "$SCRIPT_SOURCE/../gpsntphomebridge.sh" "$NTP_HOME_DIR/gpsntphomebridge.sh.tmp"
+    chmod 755 "$NTP_HOME_DIR/gpsntphomebridge.sh.tmp"
+    mv -f "$NTP_HOME_DIR/gpsntphomebridge.sh.tmp" "$NTP_HOME_DIR/gpsntphomebridge.sh"
     chmod +x "$NTP_HOME_DIR/ntp_service_ntpd.sh"
     chmod +x "$NTP_HOME_DIR/ntp_service_chronyd.sh"
     chmod +x "$NTP_HOME_DIR/gpsserver.sh"
@@ -224,6 +234,26 @@ copy_scripts() {
     chmod +x "$NTP_HOME_DIR/gps_sensor.py"
     echo "$VERSION" > "$NTP_HOME_DIR/version.txt"
     log_tick_over "Scripts copied"
+}
+
+# Take over the choices of an earlier install. --web-root and --ntp-server win.
+load_saved_settings() {
+    local link="$NTP_HOME_DIR/ntp_service.sh"
+
+    if [[ "$WEB_ROOT_SET" -eq 0 && -f "$NTP_CONFIG_DIR/bridge.env" ]]; then
+        # shellcheck source=/dev/null
+        WEB_ROOT=$(. "$NTP_CONFIG_DIR/bridge.env" 2>/dev/null; printf '%s' "$WEB_ROOT")
+    fi
+
+    if [[ "$NTP_SERVER_SET" -eq 0 && ( -e "$link" || -L "$link" ) ]]; then
+        # A symlink to the script for the chosen daemon. Installs before 0.2
+        # have a plain file here and only knew ntpd.
+        case "$(readlink "$link")" in
+            *ntp_service_chronyd.sh) NTP_SERVER="chronyd" ;;
+            *) NTP_SERVER="ntpd" ;;
+        esac
+        NTP_SERVER_SAVED=1
+    fi
 }
 
 configure_env() {
@@ -346,8 +376,8 @@ print_banner() {
 
 ######## MODE MENU #########
 
-MENU_ITEMS=("Full install" "Bridge only" "Uninstall" "Quit")
-MENU_MODES=("full" "bridge" "uninstall" "quit")
+MENU_ITEMS=("Full install" "Bridge only" "Update" "Uninstall" "Quit")
+MENU_MODES=("full" "bridge" "update" "uninstall" "quit")
 # One description per menu item, shown while the item is highlighted.
 # Keep lines to 60 characters so they stay inside the intro text's width.
 MENU_DESC=(
@@ -362,6 +392,10 @@ Installs: bridge scripts in /opt/ntphomebridge, config in
 /etc/ntphomebridge and two systemd services.
 Leaves alone: NTP daemon, gpsd and web server settings.
 Missing dependencies are listed and you are asked first."
+"Updates an installed bridge to the newest release and
+restarts its two services.
+Keeps the saved NTP daemon and web root.
+Leaves alone: packages, NTP daemon, gpsd and web server."
 "Stops and removes the two bridge services,
 /opt/ntphomebridge, /etc/ntphomebridge and the three JSON
 files in the web root.
@@ -551,6 +585,82 @@ check_bridge_dependencies() {
     fi
 }
 
+######## UPDATE #########
+
+# True if version $1 is older than version $2
+version_lt() {
+    [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" == "$1" ]]
+}
+
+# Print the newest release tag. Fails if the repository cannot be read or has
+# no version tags.
+latest_release_tag() {
+    local refs
+    refs=$(GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs --sort=-v:refname "$REPO_URL") || return 1
+    # Only vN.N and vN.N.N: a pre-release must not reach a running bridge
+    awk -F/ '$NF ~ /^v[0-9]+[.][0-9]+([.][0-9]+)?$/ && !tag { tag = $NF }
+        END { if (!tag) exit 1; print tag }' <<< "$refs"
+}
+
+# Fetch the newest release and let its own installer apply it, so files added
+# in that release are copied too. Nothing in $NTP_HOME_DIR changes before that.
+update_bridge() {
+    local missing=() tool tag current args=()
+
+    if [[ ! -d "$NTP_HOME_DIR" ]]; then
+        log_cross "The bridge is not installed. Run --full or --bridge-only first."
+        exit 1
+    fi
+    for tool in git python3 jq; do
+        is_command "$tool" || missing+=("$tool")
+    done
+    if [[ ${#missing[@]} -gt 0 ]]; then
+        log_cross "Cannot update without: ${missing[*]}"
+        exit 1
+    fi
+
+    log_info "Looking for the newest release..."
+    if ! tag=$(latest_release_tag); then
+        log_cross "Could not find the newest release at $REPO_URL, nothing changed"
+        exit 1
+    fi
+    current=$(cat "$NTP_HOME_DIR/version.txt" 2>/dev/null || echo "0.0.0")
+    if ! version_lt "$current" "${tag#v}"; then
+        log_tick "Already up to date (installed $current, newest release ${tag#v})"
+        exit 0
+    fi
+
+    log_info "Updating from $current to ${tag#v}..."
+    UPDATE_DIR=$(mktemp -d)
+    trap 'rm -rf "$UPDATE_DIR"' EXIT
+    if ! GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false clone --quiet \
+            --depth 1 --branch "$tag" "$REPO_URL" "$UPDATE_DIR/repo"; then
+        log_cross "Failed to clone $REPO_URL, nothing changed"
+        exit 1
+    fi
+    if ! grep -q -e '--apply-update)' "$UPDATE_DIR/repo/gpsntphomebridge.sh"; then
+        log_cross "Release ${tag#v} does not support --update, nothing changed"
+        exit 1
+    fi
+
+    if [[ "$WEB_ROOT_SET" -eq 1 ]]; then args+=(--web-root "$WEB_ROOT"); fi
+    if [[ "$NTP_SERVER_SET" -eq 1 ]]; then args+=(--ntp-server "$NTP_SERVER"); fi
+    cd "$UPDATE_DIR/repo"
+    bash ./gpsntphomebridge.sh --apply-update "${args[@]}"
+}
+
+# Runs from the clone made by update_bridge
+apply_update() {
+    load_saved_settings
+    create_directories
+    copy_scripts
+    configure_env
+    setup_ntp_systemd_service
+    setup_gps_systemd_service
+    start_services
+    printf "\n%b Bridge updated to %s\n" "${TICK}" "$VERSION"
+}
+
 ######## UNINSTALL #########
 
 uninstall() {
@@ -569,10 +679,7 @@ uninstall() {
 
     # The JSON files live wherever the install put them; read that before the
     # config directory goes. --web-root overrides.
-    if [[ "$WEB_ROOT_SET" -eq 0 && -f "$NTP_CONFIG_DIR/bridge.env" ]]; then
-        # shellcheck source=/dev/null
-        WEB_ROOT=$(. "$NTP_CONFIG_DIR/bridge.env" 2>/dev/null; printf '%s' "$WEB_ROOT")
-    fi
+    load_saved_settings
 
     log_info "Stopping services..."
     for unit in ntphomebridge.service gpshomebridge.service; do
@@ -621,6 +728,7 @@ main() {
     SKIP_GPSD=0
     MODE=""
     NTP_SERVER_SET=0
+    NTP_SERVER_SAVED=0
     WEB_ROOT_SET=0
 
     while [ $# -gt 0 ]; do
@@ -630,6 +738,13 @@ main() {
                 ;;
             --bridge-only)
                 MODE="bridge"
+                ;;
+            --update)
+                MODE="update"
+                ;;
+            # Internal: how update_bridge calls the new release's installer
+            --apply-update)
+                MODE="apply-update"
                 ;;
             --uninstall)
                 MODE="uninstall"
@@ -699,6 +814,14 @@ main() {
         uninstall
         exit 0
     fi
+    if [[ "$MODE" == "update" ]]; then
+        update_bridge
+        exit 0
+    fi
+    if [[ "$MODE" == "apply-update" ]]; then
+        apply_update
+        exit 0
+    fi
 
     # Check if already installed
     if [[ -d "$NTP_HOME_DIR" ]]; then
@@ -712,6 +835,7 @@ main() {
             echo
             if [[ ! $REPLY =~ ^[Yy]$ ]]; then exit 0; fi
         fi
+        load_saved_settings
     fi
 
     # Fetch the collection scripts when the installer is run on its own, as it
@@ -723,7 +847,12 @@ main() {
         install_dependencies
     else
         if [[ "$NTP_SERVER_SET" -eq 0 ]]; then
-            detect_ntp_server
+            # Keep the saved daemon while its client is still there
+            local client="ntpq"
+            if [[ "$NTP_SERVER" == "chronyd" ]]; then client="chronyc"; fi
+            if [[ "$NTP_SERVER_SAVED" -eq 0 ]] || ! is_command "$client"; then
+                detect_ntp_server
+            fi
         fi
         log_info "Bridge only: reporting on $NTP_SERVER, server side left as it is"
         check_bridge_dependencies

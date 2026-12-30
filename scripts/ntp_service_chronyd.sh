@@ -55,6 +55,7 @@ JQ_CRV="$JQ_DEFS"'
     rootdisp: ($r[11] | tonumber | ms),
     leap_status: $r[13]
   }
+  + (if $bridge_version == "" then {} else {bridge_version: $bridge_version} end)
 '
 
 # Source list in the same shape the ntpq -pn parser produced.
@@ -106,13 +107,15 @@ ntpdata_csv() {
 }
 
 while true; do
+    # Written by the installer; left out of the JSON when missing
+    bridge_version=$(cat "${WORK_DIR}/version.txt" 2>/dev/null)
     tracking=$(chronyc -n -c tracking 2>/dev/null)
     sources=$(chronyc -n -c sources 2>/dev/null)
     stats=$(chronyc -n -c sourcestats 2>/dev/null)
     ntp=$(ntpdata_csv)
 
     if [ -n "$tracking" ]; then
-        jq -nc --arg tracking "$tracking" --arg stats "$stats" "$JQ_CRV" > "${WORK_DIR}/ntpq_crv.json" 2>/dev/null \
+        jq -nc --arg tracking "$tracking" --arg stats "$stats" --arg bridge_version "$bridge_version" "$JQ_CRV" > "${WORK_DIR}/ntpq_crv.json" 2>/dev/null \
             || echo '{"error":"CRV processing failed"}' > "${WORK_DIR}/ntpq_crv.json"
     else
         echo '{"error":"NTP not responding"}' > "${WORK_DIR}/ntpq_crv.json"
