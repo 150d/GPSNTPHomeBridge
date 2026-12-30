@@ -284,12 +284,18 @@ const CARDS = {
     build: (e) => {
       const sats = (filter) =>
         `(hass.states['${e.total_satellites}'].attributes.satellites || []).filter(s => s.el != null && ${filter})`;
-      const trace = (name, color, letter, filter) => ({
+      const trace = (name, color, filter) => ({
         entity: e.total_satellites,
         name,
         r: `$ex ${sats(filter)}.map(s => s.el)`,
         theta: `$ex ${sats(filter)}.map(s => s.az)`,
-        text: `$ex ${sats(filter)}.map(s => '${letter}' + s.svid)`,
+        text: `$ex ${sats(filter)}.map(s => ((${GNSS_LETTERS})[s.gnssid] || '?') + s.svid)`,
+        customdata: `$ex ${sats(filter)}.map(s => [s.ss ?? '-', s.used ? 'Used in fix' : 'Not used'])`,
+        // The card's default popup reads x and y, which a polar plot does not have.
+        // Plotly adds the degree sign to r and theta itself.
+        hovertemplate:
+          `<b>${name} %{text}</b><br>Elevation %{r}<br>Azimuth %{theta}<br>` +
+          "Signal %{customdata[0]} dBHz<br>%{customdata[1]}<extra></extra>",
         marker: {
           color,
           size: `$ex ${sats(filter)}.map(s => 6 + s.ss / 3)`,
@@ -311,10 +317,11 @@ const CARDS = {
             },
           },
           entities: [
-            trace("GPS", "#1f77b4", "G", "s.gnssid === 0"),
-            trace("GLONASS", "#d62728", "R", "s.gnssid === 6"),
-            trace("Galileo", "#2ca02c", "E", "s.gnssid === 2"),
-            trace("Other", "#9467bd", "S", "![0, 2, 6].includes(s.gnssid)"),
+            trace("GPS", "#1f77b4", "s.gnssid === 0"),
+            trace("GLONASS", "#d62728", "s.gnssid === 6"),
+            trace("Galileo", "#2ca02c", "s.gnssid === 2"),
+            trace("BeiDou", "#ff7f0e", "s.gnssid === 3"),
+            trace("Other", "#9467bd", "![0, 2, 3, 6].includes(s.gnssid)"),
           ],
           layout: {
             height: 420,
