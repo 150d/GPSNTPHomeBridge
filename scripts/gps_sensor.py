@@ -54,9 +54,10 @@ def merge_signals(entries):
         best = max(signals, key=lambda s: (bool(s.get('used')), s.get('ss') or 0))
         satellites.append({
             **best,
+            # Without a sigid the signal is either 0 or unknown to gpsd, so it is
+            # left out here too
             'signals': [
-                # gpsd leaves out sigid when it is 0
-                {'sigid': s.get('sigid', 0), 'ss': s.get('ss'), 'used': bool(s.get('used'))}
+                {key: s[key] for key in ('sigid', 'ss', 'used') if key in s}
                 for s in signals
             ],
         })

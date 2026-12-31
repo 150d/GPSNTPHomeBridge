@@ -414,7 +414,7 @@ These entity IDs come from the `name:` values above. Rename a sensor and the car
 
 ### GPS
 
-Every satellite reports `PRN` as its identifier, `el` for degrees above the horizon, `az` for degrees from north, `ss` for signal strength in dB-Hz, and `used` for whether it fed into the current fix. A satellite received on more than one band, such as L1 and L5, counts once and shows its strongest signal; `signals` then lists each one with gpsd's signal ID `sigid`.
+Every satellite reports `PRN` as its identifier, `el` for degrees above the horizon, `az` for degrees from north, `ss` for signal strength in dB-Hz, and `used` for whether it fed into the current fix. A satellite received on more than one band, such as L1 and L5, counts once and shows its strongest signal; `signals` then lists each one. `sigid` is gpsd's signal ID and is missing when gpsd reports 0 or does not know the signal. Do not rely on it to tell the bands apart with older gpsd versions: 3.25 reports none for GPS L5 and Galileo E5a from NMEA receivers.
 
 `satellite_ratio` is the share of visible satellites that made it into the fix. `gnss_breakdown` splits the count across GPS, GLONASS, Galileo, BeiDou, QZSS, SBAS, IMES and NavIC.
 

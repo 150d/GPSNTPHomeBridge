@@ -99,8 +99,9 @@ def test_dual_band_satellite_lists_its_signals(run_parser):
 
     both_used = satellites[(0, 10)]
     assert both_used["ss"] == 48.0
+    # gpsd reported no sigid for the first signal, so none is made up
     assert both_used["signals"] == [
-        {"sigid": 0, "ss": 40.0, "used": True},
+        {"ss": 40.0, "used": True},
         {"sigid": 7, "ss": 48.0, "used": True},
     ]
     # A used signal wins over a stronger one that is not used
