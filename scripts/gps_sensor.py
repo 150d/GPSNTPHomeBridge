@@ -19,6 +19,50 @@ GNSS_IDS = {
 }
 
 
+# svid that gpsd reports for GLONASS satellites it cannot identify
+UNKNOWN_SVID = 255
+
+
+def satellite_key(entry):
+    """Identify the satellite an entry belongs to, or None if it is unknown."""
+    gnssid, svid = entry.get('gnssid'), entry.get('svid')
+    if gnssid is not None and svid and svid != UNKNOWN_SVID:
+        return gnssid, svid
+    # Older gpsd versions only report the PRN
+    return entry.get('PRN') or None
+
+
+def merge_signals(entries):
+    """Return one entry per satellite.
+
+    With a multi-band receiver gpsd lists a satellite once per signal, for
+    example L1 and L5. The merged entry is the strongest signal, preferring
+    signals used in the fix, and lists all of them under "signals". Satellites
+    with a single signal are left as they are.
+    """
+    groups = {}
+    for index, entry in enumerate(entries):
+        key = satellite_key(entry)
+        # An unidentified satellite must not be merged with another one
+        groups.setdefault(('unknown', index) if key is None else key, []).append(entry)
+
+    satellites = []
+    for signals in groups.values():
+        if len(signals) == 1:
+            satellites.append(signals[0])
+            continue
+        best = max(signals, key=lambda s: (bool(s.get('used')), s.get('ss') or 0))
+        satellites.append({
+            **best,
+            'signals': [
+                # gpsd leaves out sigid when it is 0
+                {'sigid': s.get('sigid', 0), 'ss': s.get('ss'), 'used': bool(s.get('used'))}
+                for s in signals
+            ],
+        })
+    return satellites
+
+
 def process_gps_data():
     """Process GPS satellite data and output enhanced JSON"""
 
@@ -31,8 +75,8 @@ def process_gps_data():
         with open(gps_file) as f:
             gps_data = json.load(f)
 
-        # Extract satellite information
-        satellites = gps_data.get('satellites', [])
+        # Extract satellite information, one entry per satellite
+        satellites = merge_signals(gps_data.get('satellites', []))
 
         # Calculate additional metrics
         total_satellites = len(satellites)

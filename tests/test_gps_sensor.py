@@ -76,6 +76,43 @@ def test_used_satellites_without_signal_strength(run_parser):
     assert data["avg_signal_strength"] == 0
 
 
+def test_dual_band_satellites_are_counted_once(run_parser):
+    """Regression: gpsd lists a satellite once per signal, e.g. L1 and L5.
+
+    The fixture has 10 entries for 7 satellites. Two of them are GLONASS
+    satellites gpsd could not identify (svid 255), which must stay separate.
+    """
+    data = parse_json(run_parser(SCRIPT, "gps_sky_dualband.json", INPUT))
+    assert data["total_satellites"] == 7
+    assert data["gnss_breakdown"]["gps"] == 2
+    assert data["gnss_breakdown"]["galileo"] == 2
+    assert data["gnss_breakdown"]["glonass"] == 3
+    # Galileo 11 counts as used although only its second signal is
+    assert data["used_satellites"] == 4
+    # Strongest used signal per satellite: 48, 35, 38, 36
+    assert data["avg_signal_strength"] == 39.25
+
+
+def test_dual_band_satellite_lists_its_signals(run_parser):
+    data = parse_json(run_parser(SCRIPT, "gps_sky_dualband.json", INPUT))
+    satellites = {(s["gnssid"], s["svid"]): s for s in data["satellites"]}
+
+    both_used = satellites[(0, 10)]
+    assert both_used["ss"] == 48.0
+    assert both_used["signals"] == [
+        {"sigid": 0, "ss": 40.0, "used": True},
+        {"sigid": 7, "ss": 48.0, "used": True},
+    ]
+    # A used signal wins over a stronger one that is not used
+    assert satellites[(2, 11)]["used"] is True
+    assert satellites[(2, 11)]["ss"] == 36.0
+    # Neither used: the stronger one
+    assert satellites[(2, 5)]["used"] is False
+    assert satellites[(2, 5)]["ss"] == 31.0
+    # Satellites with one signal are published unchanged
+    assert "signals" not in satellites[(0, 12)]
+
+
 def test_invalid_json_exits_nonzero(run_parser):
     """A truncated gps.json must not hang or emit junk on stdout.
 
