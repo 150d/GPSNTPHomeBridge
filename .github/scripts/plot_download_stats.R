@@ -2,7 +2,6 @@
 
 suppressPackageStartupMessages({
   library(ggplot2)
-  library(dplyr)
   library(xkcd)
   library(showtext)
   library(patchwork)
@@ -17,50 +16,34 @@ showtext_auto()
 showtext_opts(dpi = 150)
 
 BLUE <- "#2a78d6"
-ORANGE <- "#eb6834"
 INK <- "#52514e"
-PALETTE <- c(BLUE, ORANGE, "#3a9e5c", "#8e5bd6", "#c9a227", "#d64f8e")
 
 d <- read.csv(in_csv, stringsAsFactors = FALSE)
-
-weeks <- sort(unique(d$week))
-d$x <- match(d$week, weeks)
-tags <- sort(unique(d$tag))
-d$tag <- factor(d$tag, levels = tags)
-tag_colours <- setNames(rep_len(PALETTE, length(tags)), tags)
+d <- d[order(d$date), ]
+d$x <- seq_len(nrow(d))
 
 base_theme <- theme_xkcd() +
-  theme(text = element_text(family = "xkcd", size = 12),
-        legend.title = element_blank(),
-        legend.position = "top")
+  theme(text = element_text(family = "xkcd", size = 12))
 
-x_scale <- scale_x_continuous(breaks = seq_along(weeks), labels = weeks)
-x_range <- c(0.5, length(weeks) + 0.5)
+x_scale <- scale_x_continuous(breaks = d$x, labels = d$date)
+x_range <- c(0.5, nrow(d) + 0.5)
 
-last_week <- d %>% filter(x == max(x))
-
-# Tag aesthetics stay on the layers: xkcdaxis() adds a layer that inherits
-# the plot-level aes() but gets data without a tag column.
 p1 <- ggplot(d, aes(x = x, y = downloads)) +
-  geom_line(aes(colour = tag, group = tag), linewidth = 1) +
-  geom_point(aes(colour = tag), size = 2.5) +
-  geom_text(data = last_week, aes(label = downloads, colour = tag), vjust = -1,
-            family = "xkcd", size = 4, show.legend = FALSE) +
-  scale_colour_manual(values = tag_colours) +
+  geom_line(colour = BLUE, linewidth = 1) +
+  geom_point(colour = BLUE, size = 2.5) +
+  geom_text(data = d[nrow(d), ], aes(label = downloads), vjust = -1,
+            family = "xkcd", size = 4, colour = BLUE) +
   x_scale +
   xkcdaxis(xrange = x_range, yrange = c(0, max(d$downloads) * 1.25)) +
-  labs(title = "Cumulative downloads per tag", x = NULL, y = NULL) +
+  labs(title = "Cumulative downloads", x = NULL, y = NULL) +
   base_theme
 
-weekly_tot <- d %>% group_by(x) %>% summarise(n = sum(weekly_new), .groups = "drop")
-
 p2 <- ggplot(d, aes(x = x, y = weekly_new)) +
-  geom_col(aes(fill = tag), width = 0.6) +
-  geom_text(data = weekly_tot, aes(x = x, y = n, label = n), inherit.aes = FALSE,
-            vjust = -0.7, family = "xkcd", size = 4, colour = INK) +
-  scale_fill_manual(values = tag_colours) +
+  geom_col(fill = BLUE, width = 0.6) +
+  geom_text(aes(label = weekly_new), vjust = -0.7, family = "xkcd", size = 4,
+            colour = INK) +
   x_scale +
-  xkcdaxis(xrange = x_range, yrange = c(0, max(1, weekly_tot$n) * 1.25)) +
+  xkcdaxis(xrange = x_range, yrange = c(0, max(1, d$weekly_new) * 1.25)) +
   labs(title = "New downloads per week", x = NULL, y = NULL) +
   base_theme
 
