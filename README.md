@@ -157,7 +157,7 @@ gpspipe -w -n 10
 | ---------- | ---------- |
 | `http://<server_ip>/ntpq_crv.json` | Stratum, frequency, jitter, wander, precision, offset, the decoded status flags and the installed bridge version (`bridge_version`) |
 | `http://<server_ip>/ntpq_pn.json` | One entry per peer: address, tally code, stratum, reach, delay, offset, jitter |
-| `http://<server_ip>/gps.json` | Satellite counts, per-constellation breakdown, average signal strength, DOP values and the raw satellite list |
+| `http://<server_ip>/gps.json` | Satellite counts, per-constellation breakdown, average signal strength, DOP values and the satellite list |
 
 Anyone who can reach the Pi can read these. Keep them on a trusted network, and put a reverse proxy with auth in front if you need more than that.
 
@@ -414,7 +414,7 @@ These entity IDs come from the `name:` values above. Rename a sensor and the car
 
 ### GPS
 
-Every satellite reports `PRN` as its identifier, `el` for degrees above the horizon, `az` for degrees from north, `ss` for signal strength in dB-Hz, and `used` for whether it fed into the current fix.
+Every satellite reports `PRN` as its identifier, `el` for degrees above the horizon, `az` for degrees from north, `ss` for signal strength in dB-Hz, and `used` for whether it fed into the current fix. A satellite received on more than one band, such as L1 and L5, counts once and shows its strongest signal, preferring signals used in the fix; `signals` then lists each one. `sigid` is gpsd's signal ID and is missing when gpsd reports 0 or does not know the signal. Do not rely on it to tell the bands apart with NMEA receivers: gpsd 3.25 reports none for GPS L5 or Galileo E5a, and 3.26.1 still reports none for Galileo E5a.
 
 `satellite_ratio` is the share of visible satellites that made it into the fix. `gnss_breakdown` splits the count across GPS, GLONASS, Galileo, BeiDou, QZSS, SBAS, IMES and NavIC.
 
