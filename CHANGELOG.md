@@ -4,9 +4,11 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.4.1] - 2027-01-01
+
 ### Fixed
 
-- Satellites received on more than one band are counted once. gpsd lists them once per signal, so with an L1/L5 receiver the visible and used counts, the constellation breakdown and the average signal strength were wrong. `gps.json` now has one entry per satellite, showing its strongest signal (preferring signals used in the fix), with all signals under `signals`. Nothing changes for single-band receivers
+- Satellites received on more than one band are counted once. gpsd lists them once per signal, so with an L1/L5 receiver the visible and used counts, the constellation breakdown and the average signal strength were wrong. `gps.json` now has one entry per satellite, showing its strongest signal (preferring signals used in the fix), with all signals under `signals`. Nothing changes for single-band receivers. Contributed by [@150d](https://github.com/150d) in [#35](https://github.com/ToledoEM/GPSNTPHomeBridge/pull/35)
 
 ## [0.4.0] - 2026-12-30
 
