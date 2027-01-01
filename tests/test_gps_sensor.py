@@ -114,6 +114,25 @@ def test_dual_band_satellite_lists_its_signals(run_parser):
     assert "signals" not in satellites[(0, 12)]
 
 
+def test_position_is_taken_from_another_signal(run_parser):
+    """gpsd can leave out el and az for one signal of a satellite.
+
+    Without them the satellite would be missing from the sky plot.
+    """
+    data = parse_json(run_parser(SCRIPT, "gps_sky_no_position.json", INPUT))
+    satellites = {s["svid"]: s for s in data["satellites"]}
+
+    # The strongest signal has no position
+    assert satellites[10]["ss"] == 48.0
+    assert (satellites[10]["el"], satellites[10]["az"]) == (45.0, 120.0)
+    # It has only an elevation: both values come from the other signal
+    assert satellites[12]["ss"] == 44.0
+    assert (satellites[12]["el"], satellites[12]["az"]) == (22.0, 301.0)
+    # No signal has a position, so none is made up
+    assert "el" not in satellites[15]
+    assert "az" not in satellites[15]
+
+
 def test_invalid_json_exits_nonzero(run_parser):
     """A truncated gps.json must not hang or emit junk on stdout.
 
