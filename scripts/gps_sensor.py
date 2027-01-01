@@ -33,8 +33,12 @@ def satellite_key(entry):
 
 
 def has_position(entry):
-    """Elevation and azimuth are only useful together."""
-    return entry.get('el') is not None and entry.get('az') is not None
+    """Elevation and azimuth are only useful together.
+
+    Before 3.28, gpsd reports 0/0 when an NMEA receiver sends no position.
+    """
+    el, az = entry.get('el'), entry.get('az')
+    return el is not None and az is not None and (el, az) != (0, 0)
 
 
 def merge_signals(entries):

@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
-- A satellite received on more than one band keeps its place in the sky plot when gpsd reports no position for its strongest signal. `el` and `az` then come from another signal of the same satellite
+- A satellite received on more than one band keeps its place in the sky plot when gpsd reports no position, or 0/0, for its strongest signal. `el` and `az` then come from another signal of the same satellite
 
 ## [0.4.1] - 2027-01-01
 
