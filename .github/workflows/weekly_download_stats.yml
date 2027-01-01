@@ -7,7 +7,7 @@ on:
 
 jobs:
   download-stats:
-    name: Record release downloads per tag
+    name: Record release downloads
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -39,7 +39,7 @@ jobs:
             rocker/r-ver:4.6.1 \
             bash -c '
               install2.r --error --skipinstalled \
-                xkcd showtext patchwork dplyr &&
+                xkcd showtext patchwork &&
               mkdir -p "$HOME/.fonts" &&
               cp .github/stats/xkcd.ttf "$HOME/.fonts/" &&
               Rscript -e "library(extrafont);
@@ -100,4 +100,4 @@ jobs:
             --base main \
             --head "$BRANCH" \
             --title "bot: update download stats" \
-            --body "Weekly release download counts per tag (.github/stats/downloads.csv) and the refreshed plot."
+            --body "Weekly release download totals (.github/stats/downloads.csv) and the refreshed plot."
